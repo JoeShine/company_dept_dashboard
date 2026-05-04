@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企管部部门数字看板 - 可交互原型</title>
+    
+    <!-- ====== 外部依赖库 ====== -->
+    <!-- ECharts图表库 -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <!-- Element Plus样式（UI组件库） -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.3.14/dist/index.css">
+    <!-- Vue 3框架 -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.prod.js"></script>
+    <!-- Element Plus组件库 -->
+    <script src="https://cdn.jsdelivr.net/npm/element-plus@2.3.14/dist/index.full.min.js"></script>
+    
+    <style>
+        /* ========================================================================
+         * 全局样式
+         * ======================================================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        /* 响应式断点 */
+        @media (max-width: 768px) {
+            body { font-size: 14px; }
+        }
+        
+        @media (min-width: 769px) and (max-width: 1200px) {
+            body { font-size: 15px; }
+        }
+        
+        @media (min-width: 1201px) {
+            body { font-size: 16px; }
+        }
+        
+        /* ========================================================================
+         * 顶部导航栏
+         * ======================================================================== */
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px 30px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header-content {
+            max-width: 1920px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .nav-tab {
+            padding: 10px 20px;
+            background: #f5f7fa;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .nav-tab:hover {
+            background: #e4e7ed;
+            transform: translateY(-2px);
+        }
+        
+        .nav-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        /* ========================================================================
+         * 主容器
+         * ======================================================================== */
+        .main-container {
+            max-width: 1920px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        
+        /* ========================================================================
+         * 指标卡片网格布局
+         * ======================================================================== */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        @media (max-width: 1200px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .kpi-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        }
+        
+        .kpi-card-title {
+            font-size: 14px;
+            color: #909399;
+            margin-bottom: 12px;
+        }
+        
+        .kpi-card-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #303133;
+            margin-bottom: 8px;
+        }
+        
+        .kpi-card-trend {
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .trend-up { color: #67C23A; }
+        .trend-down { color: #F56C6C; }
+        .trend-warning { color: #E6A23C; }
+        
+        /* ========================================================================
+         * 图表容器
+         * ======================================================================== */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        @media (max-width: 1200px) {
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .chart-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        .chart-card-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #303133;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f5f7fa;
+        }
+        
+        .chart-container {
+            width: 100%;
+            height: 350px;
+        }
+        
+        /* ========================================================================
+         * 表格样式
+         * ======================================================================== */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        
+        .data-table thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .data-table th,
+        .data-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #ebeef5;
+        }
+        
+        .data-table tbody tr:hover {
+            background: #f5f7fa;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .status-completed { background: #f0f9ff; color: #67C23A; }
+        .status-progress { background: #fff7e6; color: #E6A23C; }
+        .status-overdue { background: #fef0f0; color: #F56C6C; }
+        
+        /* ========================================================================
+         * 公司例会看板样式（大字体）
+         * ======================================================================== */
+        .meeting-dashboard {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            min-height: 100vh;
+            padding: 40px;
+        }
+        
+        .meeting-title {
+            text-align: center;
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 40px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .meeting-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .meeting-kpi-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 30px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .meeting-kpi-label {
+            font-size: 20px;
+            margin-bottom: 15px;
+            opacity: 0.9;
+        }
+        
+        .meeting-kpi-value {
+            font-size: 56px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .meeting-kpi-trend {
+            font-size: 18px;
+        }
+        
+        .meeting-section {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .meeting-section-title {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .meeting-list-item {
+            padding: 15px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 20px;
+        }
+        
+        /* ========================================================================
+         * 开发任务看板样式
+         * ======================================================================== */
+        .kanban-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        @media (max-width: 1600px) {
+            .kanban-board {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        @media (max-width: 1200px) {
+            .kanban-board {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        .kanban-column {
+            background: #f5f7fa;
+            border-radius: 12px;
+            padding: 15px;
+            min-height: 400px;
+        }
+        
+        .kanban-column-header {
+            font-size: 16px;
+            font-weight: bold;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .kanban-card {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            cursor: move;
+            transition: all 0.3s;
+        }
+        
+        .kanban-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .priority-high { border-left: 4px solid #F56C6C; }
+        .priority-medium { border-left: 4px solid #E6A23C; }
+        .priority-low { border-left: 4px solid #67C23A; }
+        
+        /* ========================================================================
+         * 流程绩效页面样式
+         * ======================================================================== */
+        .process-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        
+        .process-tab {
+            padding: 10px 20px;
+            background: #f5f7fa;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .process-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        /* ========================================================================
+         * 面包屑导航
+         * ======================================================================== */
+        .breadcrumb {
+            background: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+        
+        .breadcrumb-item {
+            display: inline-block;
+            color: #606266;
+        }
+        
+        .breadcrumb-item:not(:last-child)::after {
+            content: '/';
+            margin: 0 8px;
+            color: #c0c4cc;
+        }
+        
+        .breadcrumb-item:last-child {
+            color: #409eff;
+            font-weight: 500;
+        }
+        
+        /* ========================================================================
+         * 隐藏类
+         * ======================================================================== */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- ====================================================================
+             顶部导航栏
+             ==================================================================== -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">📊 企管部部门数字看板</div>
+                <nav class="nav-tabs">
+                    <button class="nav-tab" :class="{active: currentView === 'department'}" @click="switchView('department')">
+                        🟢 部门看板
+                    </button>
+                    <button class="nav-tab" :class="{active: currentView === 'meeting'}" @click="switchView('meeting')">
+                        🔴 公司例会看板
+                    </button>
+                    <button class="nav-tab" :class="{active: currentView === 'devTask'}" @click="switchView('devTask')">
+                        📋 开发任务看板
+                    </button>
+                    <button class="nav-tab" :class="{active: currentView === 'process'}" @click="switchView('process')">
+                        ⚙️ 流程绩效
+                    </button>
+                </nav>
+            </div>
+        </header>
+        
+        <!-- ====================================================================
+             主内容区
+             ==================================================================== -->
+        <main class="main-container">
+            
+            <!-- ================================================================
+                 部门看板首页
+                 ================================================================ -->
+            <div v-show="currentView === 'department'">
+                <!-- 面包屑导航 -->
+                <div class="breadcrumb">
+                    <span class="breadcrumb-item">首页</span>
+                    <span class="breadcrumb-item">部门看板</span>
+                </div>
+                
+                <!-- 8大KPI指标卡片 -->
+                <div class="kpi-grid">
+                    <div class="kpi-card" @click="drillDown('kpi')">
+                        <div class="kpi-card-title">📈 KPI完成率</div>
+                        <div class="kpi-card-value">95.8%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +3.2%
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('project')">
+                        <div class="kpi-card-title">🎯 项目完成率</div>
+                        <div class="kpi-card-value">87.5%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +5.1%
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('process')">
+                        <div class="kpi-card-title">⚡ 流程效能</div>
+                        <div class="kpi-card-value">96.2%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +1.8%
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('supervision')">
+                        <div class="kpi-card-title">✅ 督办落实率</div>
+                        <div class="kpi-card-value">98.5%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +2.1%
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('fixedAsset')">
+                        <div class="kpi-card-title">💰 固投完成率</div>
+                        <div class="kpi-card-value">77.0%</div>
+                        <div class="kpi-card-trend trend-warning">
+                            <span>→</span> 与上月持平
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('devTask')">
+                        <div class="kpi-card-title">💻 开发任务完成率</div>
+                        <div class="kpi-card-value">85.2%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +4.3%
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('routine')">
+                        <div class="kpi-card-title">📅 例行工作完成率</div>
+                        <div class="kpi-card-value">92.3%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +2.7%
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card" @click="drillDown('todo')">
+                        <div class="kpi-card-title">📝 待办总数</div>
+                        <div class="kpi-card-value">15</div>
+                        <div class="kpi-card-trend trend-down">
+                            <span>↓</span> 较上月 -8项
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 图表区域 -->
+                <div class="chart-grid">
+                    <!-- KPI完成情况图表 -->
+                    <div class="chart-card">
+                        <div class="chart-card-title">📊 KPI完成情况分析</div>
+                        <div id="kpiChart" class="chart-container"></div>
+                    </div>
+                    
+                    <!-- 督办来源分布图表 -->
+                    <div class="chart-card">
+                        <div class="chart-card-title">🎯 督办来源分布</div>
+                        <div id="supervisionChart" class="chart-container"></div>
+                    </div>
+                    
+                    <!-- 流程绩效趋势图表 -->
+                    <div class="chart-card">
+                        <div class="chart-card-title">⚡ 流程绩效月度趋势</div>
+                        <div id="processTrendChart" class="chart-container"></div>
+                    </div>
+                    
+                    <!-- 预警汇总图表 -->
+                    <div class="chart-card">
+                        <div class="chart-card-title">⚠️ 预警事项汇总</div>
+                        <div id="alertChart" class="chart-container"></div>
+                    </div>
+                </div>
+                
+                <!-- 预警列表 -->
+                <div class="chart-card">
+                    <div class="chart-card-title">🚨 重点预警事项</div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>预警类型</th>
+                                <th>事项编号</th>
+                                <th>事项名称</th>
+                                <th>责任人</th>
+                                <th>超期天数</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><span class="status-badge status-overdue">🔴 超期未完</span></td>
+                                <td>DB-2025-001</td>
+                                <td>XX信息化项目督办事项</td>
+                                <td>张三</td>
+                                <td>5天</td>
+                                <td><button @click="showDetail">查看详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><span class="status-badge status-progress">🟡 即将到期</span></td>
+                                <td>KPI-2025-023</td>
+                                <td>等保三级测评</td>
+                                <td>李四</td>
+                                <td>剩余3天</td>
+                                <td><button @click="showDetail">查看详情</button></td>
+                            </tr>
+                            <tr>
+                                <td><span class="status-badge status-progress">🟡 即将到期</span></td>
+                                <td>DEV-2025-089</td>
+                                <td>移动端审批功能优化</td>
+                                <td>王五</td>
+                                <td>剩余2天</td>
+                                <td><button @click="showDetail">查看详情</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- ================================================================
+                 公司例会看板（大字体）
+                 ================================================================ -->
+            <div v-show="currentView === 'meeting'" class="meeting-dashboard">
+                <h1 class="meeting-title">企管部工作汇报</h1>
+                
+                <!-- 核心成果区 -->
+                <div class="meeting-kpi-grid">
+                    <div class="meeting-kpi-card">
+                        <div class="meeting-kpi-label">KPI完成率</div>
+                        <div class="meeting-kpi-value">95.8%</div>
+                        <div class="meeting-kpi-trend">↑ +3.2%</div>
+                    </div>
+                    
+                    <div class="meeting-kpi-card">
+                        <div class="meeting-kpi-label">项目完成率</div>
+                        <div class="meeting-kpi-value">87.5%</div>
+                        <div class="meeting-kpi-trend">↑ +5.1%</div>
+                    </div>
+                    
+                    <div class="meeting-kpi-card">
+                        <div class="meeting-kpi-label">流程效能</div>
+                        <div class="meeting-kpi-value">96.2%</div>
+                        <div class="meeting-kpi-trend">↑ +1.8%</div>
+                    </div>
+                    
+                    <div class="meeting-kpi-card">
+                        <div class="meeting-kpi-label">督办落实率</div>
+                        <div class="meeting-kpi-value">98.5%</div>
+                        <div class="meeting-kpi-trend">↑ +2.1%</div>
+                    </div>
+                </div>
+                
+                <!-- 部门计划执行区 -->
+                <div class="meeting-section">
+                    <div class="meeting-section-title">📋 年度重点工作推进情况</div>
+                    <div class="meeting-list-item">
+                        ✅ 完成信息系统安全等级保护测评（100%）
+                    </div>
+                    <div class="meeting-list-item">
+                        🔄 推进XX信息化系统建设（75%）
+                    </div>
+                    <div class="meeting-list-item">
+                        🔄 落实公司督办事项XX项（进行中）
+                    </div>
+                    <div class="meeting-list-item">
+                        ✅ 完成部门年度培训计划（100%）
+                    </div>
+                </div>
+                
+                <!-- 流程绩效通报区 -->
+                <div class="meeting-section">
+                    <div class="meeting-section-title">⚡ 应用系统流程绩效月度通报</div>
+                    <div class="meeting-list-item">
+                        OA系统：按时办结率 96.5%  ↑ +1.2%
+                    </div>
+                    <div class="meeting-list-item">
+                        督办系统：按时办结率 98.2%  ↑ +0.8%
+                    </div>
+                    <div class="meeting-list-item">
+                        开发系统：按期交付率 94.1%  ↑ +3.5%
+                    </div>
+                </div>
+                
+                <!-- 风险预警区 -->
+                <div class="meeting-section">
+                    <div class="meeting-section-title">⚠️ 重点风险事项预警</div>
+                    <div class="meeting-list-item">
+                        🔴 项目D进度滞后（超期10天）- 责任人：张三
+                    </div>
+                    <div class="meeting-list-item">
+                        🔴 督办事项E超期未完（超期5天）- 责任人：李四
+                    </div>
+                    <div class="meeting-list-item">
+                        🟠 开发任务F即将到期（剩余3天）- 责任人：王五
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ================================================================
+                 开发任务看板
+                 ================================================================ -->
+            <div v-show="currentView === 'devTask'">
+                <div class="breadcrumb">
+                    <span class="breadcrumb-item">首页</span>
+                    <span class="breadcrumb-item">开发任务看板</span>
+                </div>
+                
+                <!-- 效能指标卡片 -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">📈 需求吞吐率</div>
+                        <div class="kpi-card-value">85%</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">⏰ 按期交付率</div>
+                        <div class="kpi-card-value">78%</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">📊 工时偏差率</div>
+                        <div class="kpi-card-value trend-warning">+5%</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">📦 在制品数</div>
+                        <div class="kpi-card-value">18</div>
+                    </div>
+                </div>
+                
+                <!-- 看板列 -->
+                <div class="kanban-board">
+                    <div class="kanban-column">
+                        <div class="kanban-column-header" style="background: #f0f9ff; color: #409eff;">
+                            需求池 (12)
+                        </div>
+                        <div class="kanban-card priority-high">
+                            <div style="font-weight: bold; margin-bottom: 8px;">移动端审批优化</div>
+                            <div style="font-size: 12px; color: #909399; margin-bottom: 4px;">责任人：张三</div>
+                            <div style="font-size: 12px; color: #909399;">截止：2025-05-20</div>
+                            <div style="margin-top: 8px; background: #f5f7fa; border-radius: 4px; padding: 4px;">
+                                <div style="font-size: 11px; color: #606266;">工时进度</div>
+                                <div style="background: #409eff; height: 4px; border-radius: 2px; width: 60%;"></div>
+                            </div>
+                        </div>
+                        <div class="kanban-card priority-medium">
+                            <div style="font-weight: bold; margin-bottom: 8px;">报表导出功能</div>
+                            <div style="font-size: 12px; color: #909399;">责任人：李四</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kanban-column">
+                        <div class="kanban-column-header" style="background: #fff7e6; color: #e6a23c;">
+                            分析中 (8)
+                        </div>
+                        <div class="kanban-card priority-high">
+                            <div style="font-weight: bold; margin-bottom: 8px;">数据权限优化</div>
+                            <div style="font-size: 12px; color: #909399;">责任人：王五</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kanban-column">
+                        <div class="kanban-column-header" style="background: #fef0f0; color: #f56c6c;">
+                            开发中 (10)
+                        </div>
+                        <div class="kanban-card priority-high">
+                            <div style="font-weight: bold; margin-bottom: 8px;">API接口优化</div>
+                            <div style="font-size: 12px; color: #909399;">责任人：赵六</div>
+                            <div style="margin-top: 8px; background: #f5f7fa; border-radius: 4px; padding: 4px;">
+                                <div style="font-size: 11px; color: #606266;">工时进度 80%</div>
+                                <div style="background: #67c23a; height: 4px; border-radius: 2px; width: 80%;"></div>
+                            </div>
+                        </div>
+                        <div class="kanban-card priority-medium">
+                            <div style="font-weight: bold; margin-bottom: 8px;">日志审计功能</div>
+                            <div style="font-size: 12px; color: #909399;">责任人：孙七</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kanban-column">
+                        <div class="kanban-column-header" style="background: #f0f9ff; color: #67c23a;">
+                            测试中 (6)
+                        </div>
+                        <div class="kanban-card priority-low">
+                            <div style="font-weight: bold; margin-bottom: 8px;">性能优化</div>
+                            <div style="font-size: 12px; color: #909399;">责任人：周八</div>
+                        </div>
+                    </div>
+                    
+                    <div class="kanban-column">
+                        <div class="kanban-column-header" style="background: #f0f9ff; color: #909399;">
+                            已上线 (15)
+                        </div>
+                        <div class="kanban-card priority-medium">
+                            <div style="font-weight: bold; margin-bottom: 8px; color: #67c23a;">✅ 用户管理模块</div>
+                            <div style="font-size: 12px; color: #909399;">责任人：张三</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ================================================================
+                 流程绩效统计页
+                 ================================================================ -->
+            <div v-show="currentView === 'process'">
+                <div class="breadcrumb">
+                    <span class="breadcrumb-item">首页</span>
+                    <span class="breadcrumb-item">流程绩效统计</span>
+                </div>
+                
+                <!-- 流程绩效标签页 -->
+                <div class="process-tabs">
+                    <button class="process-tab active">流程总览</button>
+                    <button class="process-tab">效率分析</button>
+                    <button class="process-tab">节点监控</button>
+                    <button class="process-tab">质量分析</button>
+                    <button class="process-tab">系统监控</button>
+                </div>
+                
+                <!-- 核心指标卡片 -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">⏱️ 流程平均处理时长</div>
+                        <div class="kpi-card-value">32.5h</div>
+                        <div class="kpi-card-trend trend-down">
+                            <span>↑</span> 较上月 +2.1h
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">✅ 流程按时办结率</div>
+                        <div class="kpi-card-value">96.2%</div>
+                        <div class="kpi-card-trend trend-down">
+                            <span>↓</span> 较上月 -0.5%
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">❌ 流程驳回率</div>
+                        <div class="kpi-card-value">3.8%</div>
+                        <div class="kpi-card-trend trend-up">
+                            <span>↑</span> 较上月 +0.3%
+                        </div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-card-title">🖥️ 系统可用性</div>
+                        <div class="kpi-card-value">99.7%</div>
+                        <div class="kpi-card-trend">
+                            <span>→</span> 与上月持平
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 图表区域 -->
+                <div class="chart-grid">
+                    <div class="chart-card">
+                        <div class="chart-card-title">📊 各类型流程效率对比</div>
+                        <div id="processComparisonChart" class="chart-container"></div>
+                    </div>
+                    
+                    <div class="chart-card">
+                        <div class="chart-card-title">📈 流程发起量趋势（近30天）</div>
+                        <div id="processTrendChart2" class="chart-container"></div>
+                    </div>
+                </div>
+                
+                <!-- 流程效率排行表 -->
+                <div class="chart-card">
+                    <div class="chart-card-title">🏆 系统流程效率排行</div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>系统名称</th>
+                                <th>流程总数</th>
+                                <th>按时办结率</th>
+                                <th>平均处理时长</th>
+                                <th>系统健康度</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1</td>
+                                <td>督办系统</td>
+                                <td>1,245</td>
+                                <td>98.2%</td>
+                                <td>12.5h</td>
+                                <td><span class="status-badge status-completed">🟢 优秀</span></td>
+                            </tr>
+                            <tr>
+                                <td>2</td>
+                                <td>OA系统</td>
+                                <td>3,567</td>
+                                <td>96.5%</td>
+                                <td>8.2h</td>
+                                <td><span class="status-badge status-completed">🟢 正常</span></td>
+                            </tr>
+                            <tr>
+                                <td>3</td>
+                                <td>开发系统</td>
+                                <td>892</td>
+                                <td>94.1%</td>
+                                <td>24.3h</td>
+                                <td><span class="status-badge status-progress">🟡 正常</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+        </main>
+    </div>
+    
+    <script>
+        /* ========================================================================
+         * Vue 3 应用初始化
+         * ======================================================================== */
+        const { createApp, ref, onMounted } = Vue;
+        
+        const app = createApp({
+            setup() {
+                // ====== 响应式数据 ======
+                const currentView = ref('department');  // 当前视图：department/meeting/devTask/process
+                
+                // ====== 方法 ======
+                
+                /**
+                 * 切换视图
+                 * @param {string} view - 视图名称
+                 */
+                const switchView = (view) => {
+                    currentView.value = view;
+                    
+                    // 视图切换后重新渲染图表
+                    setTimeout(() => {
+                        renderCharts();
+                    }, 100);
+                };
+                
+                /**
+                 * 下钻到详情页
+                 * @param {string} module - 模块名称
+                 */
+                const drillDown = (module) => {
+                    console.log('下钻到模块:', module);
+                    alert(`即将下钻到【${module}】详情页\n\n实际项目中会跳转到对应的子看板页面`);
+                };
+                
+                /**
+                 * 显示详情弹窗
+                 */
+                const showDetail = () => {
+                    alert('查看详情功能演示\n\n实际项目中会打开详情弹窗或跳转到详情页');
+                };
+                
+                /**
+                 * 渲染所有图表
+                 */
+                const renderCharts = () => {
+                    // 仅在部门看板和流程绩效视图渲染图表
+                    if (currentView.value === 'department') {
+                        renderKpiChart();
+                        renderSupervisionChart();
+                        renderProcessTrendChart();
+                        renderAlertChart();
+                    } else if (currentView.value === 'process') {
+                        renderProcessComparisonChart();
+                        renderProcessTrendChart2();
+                    }
+                };
+                
+                // ====== 生命周期 ======
+                onMounted(() => {
+                    renderCharts();
+                });
+                
+                return {
+                    currentView,
+                    switchView,
+                    drillDown,
+                    showDetail,
+                };
+            }
+        });
+        
+        /* ========================================================================
+         * ECharts图表渲染函数
+         * ======================================================================== */
+        
+        /**
+         * 渲染KPI完成情况图表
+         */
+        function renderKpiChart() {
+            const chartDom = document.getElementById('kpiChart');
+            if (!chartDom) return;
+            
+            const myChart = echarts.init(chartDom);
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                legend: {
+                    data: ['目标值', '实际完成', '完成率']
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['KPI-1', 'KPI-2', 'KPI-3', 'KPI-4', 'KPI-5', 'KPI-6']
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '数量',
+                        position: 'left'
+                    },
+                    {
+                        type: 'value',
+                        name: '完成率',
+                        position: 'right',
+                        max: 100,
+                        axisLabel: {
+                            formatter: '{value}%'
+                        }
+                    }
+                ],
+                series: [
+                    {
+                        name: '目标值',
+                        type: 'bar',
+                        data: [100, 100, 100, 100, 100, 100],
+                        itemStyle: { color: '#d3dce6' }
+                    },
+                    {
+                        name: '实际完成',
+                        type: 'bar',
+                        data: [98, 95, 92, 97, 90, 96],
+                        itemStyle: { color: '#409eff' }
+                    },
+                    {
+                        name: '完成率',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [98, 95, 92, 97, 90, 96],
+                        itemStyle: { color: '#67c23a' }
+                    }
+                ]
+            };
+            
+            myChart.setOption(option);
+            
+            // 响应式调整
+            window.addEventListener('resize', () => myChart.resize());
+        }
+        
+        /**
+         * 渲染督办来源分布图表
+         */
+        function renderSupervisionChart() {
+            const chartDom = document.getElementById('supervisionChart');
+            if (!chartDom) return;
+            
+            const myChart = echarts.init(chartDom);
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{b}: {c}项 ({d}%)'
+                },
+                legend: {
+                    orient: 'vertical',
+                    left: 'left'
+                },
+                series: [
+                    {
+                        name: '督办来源',
+                        type: 'pie',
+                        radius: ['40%', '70%'],
+                        avoidLabelOverlap: false,
+                        itemStyle: {
+                            borderRadius: 10,
+                            borderColor: '#fff',
+                            borderWidth: 2
+                        },
+                        label: {
+                            show: true,
+                            formatter: '{b}\n{d}%'
+                        },
+                        emphasis: {
+                            label: {
+                                show: true,
+                                fontSize: 16,
+                                fontWeight: 'bold'
+                            }
+                        },
+                        data: [
+                            { value: 35, name: '党委会', itemStyle: { color: '#5470c6' } },
+                            { value: 30, name: '月例会', itemStyle: { color: '#91cc75' } },
+                            { value: 25, name: '周例会', itemStyle: { color: '#fac858' } },
+                            { value: 10, name: '第一议题', itemStyle: { color: '#ee6666' } }
+                        ]
+                    }
+                ]
+            };
+            
+            myChart.setOption(option);
+            window.addEventListener('resize', () => myChart.resize());
+        }
+        
+        /**
+         * 渲染流程绩效趋势图表
+         */
+        function renderProcessTrendChart() {
+            const chartDom = document.getElementById('processTrendChart');
+            if (!chartDom) return;
+            
+            const myChart = echarts.init(chartDom);
+            const option = {
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['按时办结率', '平均处理时长']
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['1月', '2月', '3月', '4月', '5月', '6月']
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '办结率(%)',
+                        max: 100,
+                        axisLabel: { formatter: '{value}%' }
+                    },
+                    {
+                        type: 'value',
+                        name: '时长(h)',
+                        axisLabel: { formatter: '{value}h' }
+                    }
+                ],
+                series: [
+                    {
+                        name: '按时办结率',
+                        type: 'line',
+                        data: [95.2, 95.8, 96.1, 96.0, 96.2, 96.2],
+                        smooth: true,
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(103, 194, 58, 0.3)' },
+                                { offset: 1, color: 'rgba(103, 194, 58, 0.1)' }
+                            ])
+                        },
+                        itemStyle: { color: '#67c23a' }
+                    },
+                    {
+                        name: '平均处理时长',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [28.5, 30.2, 31.5, 32.0, 31.8, 32.5],
+                        smooth: true,
+                        itemStyle: { color: '#409eff' }
+                    }
+                ]
+            };
+            
+            myChart.setOption(option);
+            window.addEventListener('resize', () => myChart.resize());
+        }
+        
+        /**
+         * 渲染预警汇总图表
+         */
+        function renderAlertChart() {
+            const chartDom = document.getElementById('alertChart');
+            if (!chartDom) return;
+            
+            const myChart = echarts.init(chartDom);
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'value'
+                },
+                yAxis: {
+                    type: 'category',
+                    data: ['例行工作逾期', '流程超时', '节点滞后', '有风险项', '即将到期', '超期未完']
+                },
+                series: [
+                    {
+                        name: '预警数量',
+                        type: 'bar',
+                        data: [
+                            { value: 3, itemStyle: { color: '#e6a23c' } },
+                            { value: 4, itemStyle: { color: '#f56c6c' } },
+                            { value: 4, itemStyle: { color: '#909399' } },
+                            { value: 8, itemStyle: { color: '#e6a23c' } },
+                            { value: 12, itemStyle: { color: '#e6a23c' } },
+                            { value: 5, itemStyle: { color: '#f56c6c' } }
+                        ],
+                        label: {
+                            show: true,
+                            position: 'right'
+                        }
+                    }
+                ]
+            };
+            
+            myChart.setOption(option);
+            window.addEventListener('resize', () => myChart.resize());
+        }
+        
+        /**
+         * 渲染流程效率对比图表
+         */
+        function renderProcessComparisonChart() {
+            const chartDom = document.getElementById('processComparisonChart');
+            if (!chartDom) return;
+            
+            const myChart = echarts.init(chartDom);
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                legend: {
+                    data: ['平均处理时长', '按时办结率']
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['报销审批', '合同审批', '采购申请', '请假审批']
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '时长(h)',
+                        axisLabel: { formatter: '{value}h' }
+                    },
+                    {
+                        type: 'value',
+                        name: '办结率(%)',
+                        max: 100,
+                        axisLabel: { formatter: '{value}%' }
+                    }
+                ],
+                series: [
+                    {
+                        name: '平均处理时长',
+                        type: 'bar',
+                        data: [32, 28, 24, 8],
+                        itemStyle: { color: '#5470c6' }
+                    },
+                    {
+                        name: '按时办结率',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [97, 95, 98, 99],
+                        itemStyle: { color: '#91cc75' }
+                    }
+                ]
+            };
+            
+            myChart.setOption(option);
+            window.addEventListener('resize', () => myChart.resize());
+        }
+        
+        /**
+         * 渲染流程发起量趋势图表
+         */
+        function renderProcessTrendChart2() {
+            const chartDom = document.getElementById('processTrendChart2');
+            if (!chartDom) return;
+            
+            const myChart = echarts.init(chartDom);
+            
+            // 生成近30天数据
+            const days = [];
+            const values = [];
+            for (let i = 29; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                days.push(`${date.getMonth() + 1}/${date.getDate()}`);
+                values.push(Math.floor(Math.random() * 150) + 100);
+            }
+            
+            const option = {
+                tooltip: {
+                    trigger: 'axis'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: days
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '流程数量'
+                },
+                series: [
+                    {
+                        name: '流程发起量',
+                        type: 'line',
+                        data: values,
+                        smooth: true,
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(64, 158, 255, 0.3)' },
+                                { offset: 1, color: 'rgba(64, 158, 255, 0.1)' }
+                            ])
+                        },
+                        itemStyle: { color: '#409eff' }
+                    }
+                ]
+            };
+            
+            myChart.setOption(option);
+            window.addEventListener('resize', () => myChart.resize());
+        }
+        
+        // 挂载Vue应用
+        app.mount('#app');
+    </script>
+</body>
+</html>

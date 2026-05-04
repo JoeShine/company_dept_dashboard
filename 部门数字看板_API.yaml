@@ -1,0 +1,2118 @@
+openapi: 3.0.3
+
+info:
+  title: 部门数字看板 API
+  description: |
+    部门数字看板系统后端接口文档，基于 PRD v1.7 定义。
+
+    ## 鉴权方式
+    所有接口均需在请求头中携带 JWT Token，格式为 `Authorization: Bearer <token>`。
+
+    ## 统一响应格式
+    所有接口返回统一的 JSON 结构，包含 `code`、`message`、`data`、`timestamp` 四个字段。
+
+    ## 错误码说明
+    | 错误码 | 含义 |
+    |-------|------|
+    | 200   | 成功 |
+    | 400   | 请求参数错误 |
+    | 401   | 未认证（Token 缺失或过期） |
+    | 403   | 无权限访问 |
+    | 404   | 资源不存在 |
+    | 500   | 服务器内部错误 |
+  version: 1.7.0
+  contact:
+    name: 部门数字看板开发团队
+
+servers:
+  - url: https://api.example.com
+    description: 生产环境
+  - url: https://api-staging.example.com
+    description: 测试环境
+  - url: http://localhost:8080
+    description: 本地开发环境
+
+tags:
+  - name: 看板总览
+    description: 看板总览相关接口，包含8大KPI指标与预警汇总
+  - name: KPI指标
+    description: KPI指标查询接口，支持分页与详情查看
+  - name: 流程绩效
+    description: 流程绩效统计与趋势分析接口
+  - name: 督办事项
+    description: 督办事项查询与进度反馈接口
+  - name: 开发任务
+    description: 开发任务查询与新增接口
+  - name: 待办事项
+    description: 待办汇总与标记接口
+  - name: 数据导入
+    description: Excel文件数据导入接口
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ==================== 看板总览 ====================
+  /api/v1/dashboard/overview:
+    get:
+      tags:
+        - 看板总览
+      summary: 获取看板总览8大KPI指标
+      description: |
+        获取当前用户所属部门的看板总览数据，包含以下8大KPI指标：
+        - 固投完成额（万元）
+        - 预算执行率（%）
+        - 流程平均处理时长（天）
+        - 督办完成率（%）
+        - 开发任务完成率（%）
+        - 待办事项数量
+        - 预警数量
+        - 人员投入率（%）
+
+        数据实时聚合，反映部门整体运营状态。
+      operationId: getDashboardOverview
+      parameters:
+        - name: month
+          in: query
+          description: 查询月份，格式为 yyyy-MM，默认为当前月
+          required: false
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}$'
+            example: "2026-05"
+      responses:
+        '200':
+          description: 成功返回看板总览数据
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DashboardOverview'
+              example:
+                code: 200
+                message: success
+                data:
+                  fixedAssetCompleted: 5280.5
+                  budgetExecutionRate: 87.3
+                  avgProcessDuration: 3.2
+                  supervisionCompletionRate: 92.1
+                  devTaskCompletionRate: 78.5
+                  todoCount: 15
+                  alertCount: 3
+                  staffInputRate: 95.6
+                  month: "2026-05"
+                  updateTime: "2026-05-04T10:30:00"
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/dashboard/alerts:
+    get:
+      tags:
+        - 看板总览
+      summary: 获取预警汇总
+      description: |
+        获取当前部门的预警汇总信息，按预警级别分类统计。
+        预警级别包括：
+        - 红色预警：严重滞后或异常，需立即处理
+        - 黄色预警：存在风险，需关注跟进
+        - 蓝色预警：提醒关注，暂无重大风险
+      operationId: getDashboardAlerts
+      parameters:
+        - name: level
+          in: query
+          description: 预警级别过滤，不传则返回所有级别
+          required: false
+          schema:
+            type: string
+            enum:
+              - RED
+              - YELLOW
+              - BLUE
+        - name: category
+          in: query
+          description: 预警类别过滤（如固投、预算、流程、督办等）
+          required: false
+          schema:
+            type: string
+            enum:
+              - FIXED_ASSET
+              - BUDGET
+              - PROCESS
+              - SUPERVISION
+      responses:
+        '200':
+          description: 成功返回预警汇总
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AlertSummary'
+              example:
+                code: 200
+                message: success
+                data:
+                  totalCount: 7
+                  redCount: 2
+                  yellowCount: 3
+                  blueCount: 2
+                  alerts:
+                    - id: "ALT001"
+                      title: "固投完成率低于50%"
+                      level: RED
+                      category: FIXED_ASSET
+                      source: "固投项目A"
+                      description: "截至5月，固投项目A完成率仅为42%，严重低于预期进度"
+                      triggerTime: "2026-05-03T09:00:00"
+                      status: ACTIVE
+                    - id: "ALT002"
+                      title: "预算执行偏差超过10%"
+                      level: YELLOW
+                      category: BUDGET
+                      source: "运维预算"
+                      description: "运维预算执行偏差达12.3%，建议关注并调整"
+                      triggerTime: "2026-05-02T14:30:00"
+                      status: ACTIVE
+                  updateTime: "2026-05-04T10:30:00"
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== KPI指标 ====================
+  /api/v1/kpi/list:
+    get:
+      tags:
+        - KPI指标
+      summary: 分页查询KPI列表
+      description: |
+        分页查询部门KPI指标列表，支持按类别、状态等条件过滤。
+        返回结果按更新时间倒序排列。
+      operationId: listKpi
+      parameters:
+        - name: page
+          in: query
+          description: 页码，从1开始
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: 每页条数
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: category
+          in: query
+          description: KPI类别过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - FIXED_ASSET
+              - BUDGET
+              - PROCESS
+              - SUPERVISION
+              - DEV_TASK
+              - STAFF
+        - name: status
+          in: query
+          description: KPI状态过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - NORMAL
+              - WARNING
+              - CRITICAL
+        - name: keyword
+          in: query
+          description: 关键词搜索（匹配KPI名称）
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功返回KPI分页列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/KpiPageData'
+              example:
+                code: 200
+                message: success
+                data:
+                  content:
+                    - id: "KPI001"
+                      name: "固投完成额"
+                      category: FIXED_ASSET
+                      currentValue: 5280.5
+                      targetValue: 6000
+                      unit: "万元"
+                      completionRate: 88.01
+                      status: NORMAL
+                      trend: UP
+                      updateTime: "2026-05-04T10:00:00"
+                    - id: "KPI002"
+                      name: "预算执行率"
+                      category: BUDGET
+                      currentValue: 87.3
+                      targetValue: 95
+                      unit: "%"
+                      completionRate: 91.89
+                      status: WARNING
+                      trend: STABLE
+                      updateTime: "2026-05-04T10:00:00"
+                  pagination:
+                    page: 1
+                    size: 20
+                    total: 8
+                    totalPages: 1
+                timestamp: 1714790400000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/kpi/{id}:
+    get:
+      tags:
+        - KPI指标
+      summary: 查询KPI详情
+      description: |
+        根据KPI编号查询详细信息，包含指标定义、当前值、目标值、历史趋势数据等。
+      operationId: getKpiDetail
+      parameters:
+        - name: id
+          in: path
+          description: KPI编号
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功返回KPI详情
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/KpiDetail'
+              example:
+                code: 200
+                message: success
+                data:
+                  id: "KPI001"
+                  name: "固投完成额"
+                  category: FIXED_ASSET
+                  description: "部门固定资产投资项目完成金额统计"
+                  currentValue: 5280.5
+                  targetValue: 6000
+                  unit: "万元"
+                  completionRate: 88.01
+                  status: NORMAL
+                  trend: UP
+                  monthlyData:
+                    - month: "2026-01"
+                      value: 980.0
+                    - month: "2026-02"
+                      value: 1050.3
+                    - month: "2026-03"
+                      value: 1200.2
+                    - month: "2026-04"
+                      value: 1050.0
+                    - month: "2026-05"
+                      value: 1000.0
+                  createTime: "2026-01-01T00:00:00"
+                  updateTime: "2026-05-04T10:00:00"
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== 流程绩效 ====================
+  /api/v1/process/performance:
+    get:
+      tags:
+        - 流程绩效
+      summary: 获取流程绩效统计
+      description: |
+        获取部门流程绩效统计数据，包含各流程类型的处理效率、平均耗时、按时完成率等指标。
+        支持按时间范围过滤，默认返回当前月度数据。
+      operationId: getProcessPerformance
+      parameters:
+        - name: startDate
+          in: query
+          description: 起始日期，格式 yyyy-MM-dd
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-05-01"
+        - name: endDate
+          in: query
+          description: 截止日期，格式 yyyy-MM-dd
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-05-31"
+        - name: processType
+          in: query
+          description: 流程类型过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - PROCUREMENT
+              - APPROVAL
+              - REVIEW
+              - IMPLEMENTATION
+      responses:
+        '200':
+          description: 成功返回流程绩效统计
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ProcessPerformance'
+              example:
+                code: 200
+                message: success
+                data:
+                  totalProcessCount: 256
+                  completedCount: 230
+                  inProgressCount: 20
+                  overdueCount: 6
+                  avgDuration: 3.2
+                  onTimeCompletionRate: 91.4
+                  processBreakdown:
+                    - processType: PROCUREMENT
+                      processTypeName: "采购流程"
+                      count: 80
+                      avgDuration: 4.5
+                      onTimeRate: 88.7
+                    - processType: APPROVAL
+                      processTypeName: "审批流程"
+                      count: 100
+                      avgDuration: 2.1
+                      onTimeRate: 95.0
+                    - processType: REVIEW
+                      processTypeName: "评审流程"
+                      count: 46
+                      avgDuration: 3.8
+                      onTimeRate: 89.1
+                    - processType: IMPLEMENTATION
+                      processTypeName: "实施流程"
+                      count: 30
+                      avgDuration: 5.2
+                      onTimeRate: 86.7
+                  startDate: "2026-05-01"
+                  endDate: "2026-05-31"
+                  updateTime: "2026-05-04T10:30:00"
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/process/monthly-trend:
+    get:
+      tags:
+        - 流程绩效
+      summary: 获取流程绩效月度趋势
+      description: |
+        获取流程绩效的月度趋势数据，用于折线图/柱状图展示。
+        返回指定月数内的流程处理量、平均耗时、按时完成率等指标的变化趋势。
+      operationId: getProcessMonthlyTrend
+      parameters:
+        - name: months
+          in: query
+          description: 查询近N个月的趋势数据，默认6个月
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 6
+        - name: processType
+          in: query
+          description: 流程类型过滤，不传则返回全部类型汇总
+          required: false
+          schema:
+            type: string
+            enum:
+              - PROCUREMENT
+              - APPROVAL
+              - REVIEW
+              - IMPLEMENTATION
+      responses:
+        '200':
+          description: 成功返回月度趋势数据
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ProcessMonthlyTrend'
+              example:
+                code: 200
+                message: success
+                data:
+                  processType: null
+                  months:
+                    - month: "2025-12"
+                      totalProcessCount: 210
+                      avgDuration: 3.8
+                      onTimeCompletionRate: 89.5
+                    - month: "2026-01"
+                      totalProcessCount: 225
+                      avgDuration: 3.6
+                      onTimeCompletionRate: 90.2
+                    - month: "2026-02"
+                      totalProcessCount: 198
+                      avgDuration: 3.5
+                      onTimeCompletionRate: 90.8
+                    - month: "2026-03"
+                      totalProcessCount: 240
+                      avgDuration: 3.4
+                      onTimeCompletionRate: 91.0
+                    - month: "2026-04"
+                      totalProcessCount: 248
+                      avgDuration: 3.3
+                      onTimeCompletionRate: 91.2
+                    - month: "2026-05"
+                      totalProcessCount: 256
+                      avgDuration: 3.2
+                      onTimeCompletionRate: 91.4
+                  updateTime: "2026-05-04T10:30:00"
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== 督办事项 ====================
+  /api/v1/supervision/list:
+    get:
+      tags:
+        - 督办事项
+      summary: 查询督办事项列表
+      description: |
+        分页查询当前部门的督办事项列表，支持按状态、优先级、来源等条件过滤。
+        返回结果按截止日期升序排列，即将超期的优先展示。
+      operationId: listSupervision
+      parameters:
+        - name: page
+          in: query
+          description: 页码，从1开始
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: 每页条数
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: 督办状态过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - IN_PROGRESS
+              - COMPLETED
+              - OVERDUE
+        - name: priority
+          in: query
+          description: 优先级过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - HIGH
+              - MEDIUM
+              - LOW
+        - name: source
+          in: query
+          description: 来源过滤（如上级交办、会议决议等）
+          required: false
+          schema:
+            type: string
+            enum:
+              - SUPERIOR_ASSIGNED
+              - MEETING_RESOLUTION
+              - SELF_INITIATED
+              - AUDIT_FINDING
+      responses:
+        '200':
+          description: 成功返回督办事项分页列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SupervisionPageData'
+              example:
+                code: 200
+                message: success
+                data:
+                  content:
+                    - id: "SUP001"
+                      title: "完成信息化项目验收"
+                      description: "按照要求完成XX信息化项目的验收工作"
+                      status: IN_PROGRESS
+                      priority: HIGH
+                      source: SUPERIOR_ASSIGNED
+                      sourceName: "上级交办"
+                      assignee: "张三"
+                      deadline: "2026-05-15"
+                      progress: 60
+                      feedbackCount: 2
+                      createTime: "2026-04-20T09:00:00"
+                      updateTime: "2026-05-03T16:00:00"
+                    - id: "SUP002"
+                      title: "提交季度工作总结"
+                      description: "整理并提交Q2季度部门工作总结报告"
+                      status: PENDING
+                      priority: MEDIUM
+                      source: MEETING_RESOLUTION
+                      sourceName: "会议决议"
+                      assignee: "李四"
+                      deadline: "2026-06-05"
+                      progress: 0
+                      feedbackCount: 0
+                      createTime: "2026-05-01T10:00:00"
+                      updateTime: "2026-05-01T10:00:00"
+                  pagination:
+                    page: 1
+                    size: 20
+                    total: 12
+                    totalPages: 1
+                timestamp: 1714790400000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/supervision/{id}/feedback:
+    patch:
+      tags:
+        - 督办事项
+      summary: 反馈督办完成进度
+      description: |
+        对指定督办事项进行进度反馈，更新完成进度和状态。
+        - 进度达到100%时，状态自动变更为已完成
+        - 超过截止日期未完成时，系统自动标记为逾期
+        - 每次反馈将记录到反馈历史中
+      operationId: feedbackSupervision
+      parameters:
+        - name: id
+          in: path
+          description: 督办事项编号
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupervisionFeedbackRequest'
+            example:
+              progress: 80
+              status: IN_PROGRESS
+              remark: "已完成初步验收，等待最终审批"
+      responses:
+        '200':
+          description: 反馈成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SupervisionItem'
+              example:
+                code: 200
+                message: "反馈成功"
+                data:
+                  id: "SUP001"
+                  title: "完成信息化项目验收"
+                  status: IN_PROGRESS
+                  progress: 80
+                  updateTime: "2026-05-04T11:00:00"
+                timestamp: 1714790400000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== 开发任务 ====================
+  /api/v1/dev-task/list:
+    get:
+      tags:
+        - 开发任务
+      summary: 查询开发任务列表
+      description: |
+        分页查询当前部门的开发任务列表，支持按状态、优先级、负责人等条件过滤。
+        返回结果按创建时间倒序排列。
+      operationId: listDevTask
+      parameters:
+        - name: page
+          in: query
+          description: 页码，从1开始
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: 每页条数
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: 任务状态过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - TODO
+              - IN_PROGRESS
+              - TESTING
+              - COMPLETED
+              - CANCELLED
+        - name: priority
+          in: query
+          description: 优先级过滤
+          required: false
+          schema:
+            type: string
+            enum:
+              - URGENT
+              - HIGH
+              - MEDIUM
+              - LOW
+        - name: assignee
+          in: query
+          description: 负责人姓名（模糊匹配）
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功返回开发任务分页列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DevTaskPageData'
+              example:
+                code: 200
+                message: success
+                data:
+                  content:
+                    - id: "TASK001"
+                      title: "看板数据接口开发"
+                      description: "完成部门数字看板后端数据接口开发，包含8大KPI指标接口"
+                      status: IN_PROGRESS
+                      priority: HIGH
+                      assignee: "王五"
+                      estimatedHours: 80
+                      actualHours: 52
+                      startDate: "2026-04-15"
+                      dueDate: "2026-05-20"
+                      tags:
+                        - "后端"
+                        - "看板"
+                      createTime: "2026-04-14T09:00:00"
+                      updateTime: "2026-05-03T17:00:00"
+                    - id: "TASK002"
+                      title: "数据导入功能优化"
+                      description: "优化Excel数据导入性能，支持大文件分片上传"
+                      status: TODO
+                      priority: MEDIUM
+                      assignee: "赵六"
+                      estimatedHours: 40
+                      actualHours: 0
+                      startDate: "2026-05-10"
+                      dueDate: "2026-05-30"
+                      tags:
+                        - "后端"
+                        - "性能优化"
+                      createTime: "2026-05-01T14:00:00"
+                      updateTime: "2026-05-01T14:00:00"
+                  pagination:
+                    page: 1
+                    size: 20
+                    total: 25
+                    totalPages: 2
+                timestamp: 1714790400000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/dev-task:
+    post:
+      tags:
+        - 开发任务
+      summary: 新增开发任务
+      description: |
+        创建新的开发任务。创建后任务默认状态为"待开始(TODO)"。
+        需提供任务标题、描述、负责人、预计工时、截止日期等必要信息。
+      operationId: createDevTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDevTaskRequest'
+            example:
+              title: "用户权限管理模块开发"
+              description: "实现基于RBAC的用户权限管理模块，包含角色管理、权限分配、菜单控制等功能"
+              priority: HIGH
+              assignee: "王五"
+              estimatedHours: 120
+              startDate: "2026-05-10"
+              dueDate: "2026-06-30"
+              tags:
+                - "后端"
+                - "权限"
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DevTaskItem'
+              example:
+                code: 200
+                message: "创建成功"
+                data:
+                  id: "TASK003"
+                  title: "用户权限管理模块开发"
+                  description: "实现基于RBAC的用户权限管理模块，包含角色管理、权限分配、菜单控制等功能"
+                  status: TODO
+                  priority: HIGH
+                  assignee: "王五"
+                  estimatedHours: 120
+                  actualHours: 0
+                  startDate: "2026-05-10"
+                  dueDate: "2026-06-30"
+                  tags:
+                    - "后端"
+                    - "权限"
+                  createTime: "2026-05-04T11:30:00"
+                  updateTime: "2026-05-04T11:30:00"
+                timestamp: 1714790400000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== 待办事项 ====================
+  /api/v1/todo/summary:
+    get:
+      tags:
+        - 待办事项
+      summary: 获取待办汇总统计
+      description: |
+        获取当前用户待办事项的汇总统计信息，按类别分组统计待办数量。
+        包含：待办总数、已过期数、今日到期数、各类型分布等。
+      operationId: getTodoSummary
+      responses:
+        '200':
+          description: 成功返回待办汇总
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TodoSummary'
+              example:
+                code: 200
+                message: success
+                data:
+                  totalCount: 15
+                  overdueCount: 2
+                  todayDueCount: 3
+                  weekDueCount: 7
+                  categoryBreakdown:
+                    - category: APPROVAL
+                      categoryName: "审批"
+                      count: 5
+                    - category: REVIEW
+                      categoryName: "评审"
+                      count: 4
+                    - category: REPORT
+                      categoryName: "报告"
+                      count: 3
+                    - category: OTHER
+                      categoryName: "其他"
+                      count: 3
+                  updateTime: "2026-05-04T10:30:00"
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/todo/{id}/mark:
+    post:
+      tags:
+        - 待办事项
+      summary: 标记待办进入部门看板
+      description: |
+        将指定待办事项标记为"进入部门看板"，使其在看板上展示和跟踪。
+        标记后该待办将在看板的待办模块中可见，便于团队协作和进度跟踪。
+      operationId: markTodo
+      parameters:
+        - name: id
+          in: path
+          description: 待办事项编号
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkTodoRequest'
+            example:
+              dashboardVisible: true
+              remark: "此事项需要团队协同处理，加入看板跟踪"
+      responses:
+        '200':
+          description: 标记成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TodoItem'
+              example:
+                code: 200
+                message: "标记成功"
+                data:
+                  id: "TODO001"
+                  title: "审批设备采购申请"
+                  category: APPROVAL
+                  status: PENDING
+                  dashboardVisible: true
+                  deadline: "2026-05-06"
+                  markTime: "2026-05-04T11:00:00"
+                timestamp: 1714790400000
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # ==================== 数据导入 ====================
+  /api/v1/import/fixed-asset:
+    post:
+      tags:
+        - 数据导入
+      summary: Excel导入固投项目
+      description: |
+        通过上传Excel文件批量导入固定资产投资项目数据。
+        - 支持 .xlsx 和 .xls 格式
+        - 单次上传文件大小不超过 10MB
+        - 系统会自动校验数据格式，校验失败的项目会汇总在返回结果中
+        - 导入模式：INCREMENTAL（增量追加，默认）或 FULL（全量覆盖）
+      operationId: importFixedAsset
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportFixedAssetRequest'
+      responses:
+        '200':
+          description: 导入完成（包含部分成功或全部成功的结果）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ImportResult'
+              example:
+                code: 200
+                message: "导入完成"
+                data:
+                  totalRows: 50
+                  successCount: 47
+                  failCount: 3
+                  skipCount: 0
+                  errors:
+                    - row: 12
+                      field: "投资金额"
+                      value: "abc"
+                      message: "金额格式错误，必须为数字"
+                    - row: 25
+                      field: "项目名称"
+                      value: ""
+                      message: "项目名称不能为空"
+                    - row: 38
+                      field: "日期"
+                      value: "2026-13-01"
+                      message: "日期格式错误"
+                timestamp: 1714790400000
+        '400':
+          description: 请求参数错误（文件为空、格式不支持等）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+              example:
+                code: 400
+                message: "上传文件不能为空"
+                data: null
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: 文件大小超出限制
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+              example:
+                code: 413
+                message: "文件大小超过10MB限制"
+                data: null
+                timestamp: 1714790400000
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/import/budget:
+    post:
+      tags:
+        - 数据导入
+      summary: Excel导入预算执行数据
+      description: |
+        通过上传Excel文件批量导入预算执行数据。
+        - 支持 .xlsx 和 .xls 格式
+        - 单次上传文件大小不超过 10MB
+        - 系统会自动校验数据格式，校验失败的项目会汇总在返回结果中
+        - 导入模式：INCREMENTAL（增量追加，默认）或 FULL（全量覆盖）
+        - 预算数据包含：预算科目、年初预算数、调整后预算、累计执行数、执行率等
+      operationId: importBudget
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportBudgetRequest'
+      responses:
+        '200':
+          description: 导入完成
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ImportResult'
+              example:
+                code: 200
+                message: "导入完成"
+                data:
+                  totalRows: 35
+                  successCount: 34
+                  failCount: 1
+                  skipCount: 0
+                  errors:
+                    - row: 8
+                      field: "执行率"
+                      value: "120.5"
+                      message: "执行率不能超过100%"
+                timestamp: 1714790400000
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+              example:
+                code: 400
+                message: "上传文件不能为空"
+                data: null
+                timestamp: 1714790400000
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: 文件大小超出限制
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+              example:
+                code: 413
+                message: "文件大小超过10MB限制"
+                data: null
+                timestamp: 1714790400000
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+# ==================== 组件定义 ====================
+components:
+
+  # ---------- 安全方案 ----------
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT鉴权，在请求头中携带Token。
+        格式：`Authorization: Bearer <token>`
+        Token有效期为2小时，过期需重新获取。
+
+  # ---------- 通用响应 ----------
+  responses:
+    BadRequest:
+      description: 请求参数错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+          example:
+            code: 400
+            message: "请求参数错误"
+            data: null
+            timestamp: 1714790400000
+
+    Unauthorized:
+      description: 未认证（Token缺失或过期）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+          example:
+            code: 401
+            message: "未认证，请先登录"
+            data: null
+            timestamp: 1714790400000
+
+    Forbidden:
+      description: 无权限访问
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+          example:
+            code: 403
+            message: "无权限访问该资源"
+            data: null
+            timestamp: 1714790400000
+
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+          example:
+            code: 404
+            message: "资源不存在"
+            data: null
+            timestamp: 1714790400000
+
+    InternalServerError:
+      description: 服务器内部错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+          example:
+            code: 500
+            message: "服务器内部错误"
+            data: null
+            timestamp: 1714790400000
+
+  # ---------- 数据模型 ----------
+  schemas:
+
+    # ===== 通用响应结构 =====
+    ApiResponse:
+      type: object
+      description: 统一响应格式
+      required:
+        - code
+        - message
+        - timestamp
+      properties:
+        code:
+          type: integer
+          description: 响应状态码
+          example: 200
+        message:
+          type: string
+          description: 响应消息
+          example: success
+        data:
+          description: 响应数据，具体结构视接口而定
+        timestamp:
+          type: integer
+          format: int64
+          description: 响应时间戳（毫秒）
+          example: 1714790400000
+
+    Pagination:
+      type: object
+      description: 分页信息
+      required:
+        - page
+        - size
+        - total
+        - totalPages
+      properties:
+        page:
+          type: integer
+          description: 当前页码，从1开始
+          example: 1
+        size:
+          type: integer
+          description: 每页条数
+          example: 20
+        total:
+          type: integer
+          format: int64
+          description: 总记录数
+          example: 100
+        totalPages:
+          type: integer
+          description: 总页数
+          example: 5
+
+    # ===== 看板总览 =====
+    DashboardOverview:
+      type: object
+      description: 看板总览8大KPI指标数据
+      properties:
+        fixedAssetCompleted:
+          type: number
+          description: 固投完成额（万元）
+          example: 5280.5
+        budgetExecutionRate:
+          type: number
+          description: 预算执行率（%）
+          example: 87.3
+        avgProcessDuration:
+          type: number
+          description: 流程平均处理时长（天）
+          example: 3.2
+        supervisionCompletionRate:
+          type: number
+          description: 督办完成率（%）
+          example: 92.1
+        devTaskCompletionRate:
+          type: number
+          description: 开发任务完成率（%）
+          example: 78.5
+        todoCount:
+          type: integer
+          description: 待办事项数量
+          example: 15
+        alertCount:
+          type: integer
+          description: 预警数量
+          example: 3
+        staffInputRate:
+          type: number
+          description: 人员投入率（%）
+          example: 95.6
+        month:
+          type: string
+          description: 数据所属月份
+          example: "2026-05"
+        updateTime:
+          type: string
+          format: date-time
+          description: 数据更新时间
+          example: "2026-05-04T10:30:00"
+
+    AlertSummary:
+      type: object
+      description: 预警汇总数据
+      properties:
+        totalCount:
+          type: integer
+          description: 预警总数
+          example: 7
+        redCount:
+          type: integer
+          description: 红色预警数量（严重）
+          example: 2
+        yellowCount:
+          type: integer
+          description: 黄色预警数量（关注）
+          example: 3
+        blueCount:
+          type: integer
+          description: 蓝色预警数量（提醒）
+          example: 2
+        alerts:
+          type: array
+          description: 预警详情列表
+          items:
+            $ref: '#/components/schemas/AlertItem'
+        updateTime:
+          type: string
+          format: date-time
+          description: 数据更新时间
+          example: "2026-05-04T10:30:00"
+
+    AlertItem:
+      type: object
+      description: 单条预警信息
+      properties:
+        id:
+          type: string
+          description: 预警编号
+          example: "ALT001"
+        title:
+          type: string
+          description: 预警标题
+          example: "固投完成率低于50%"
+        level:
+          type: string
+          description: 预警级别
+          enum:
+            - RED
+            - YELLOW
+            - BLUE
+          example: RED
+        category:
+          type: string
+          description: 预警类别
+          enum:
+            - FIXED_ASSET
+            - BUDGET
+            - PROCESS
+            - SUPERVISION
+          example: FIXED_ASSET
+        source:
+          type: string
+          description: 预警来源
+          example: "固投项目A"
+        description:
+          type: string
+          description: 预警描述
+          example: "截至5月，固投项目A完成率仅为42%，严重低于预期进度"
+        triggerTime:
+          type: string
+          format: date-time
+          description: 触发时间
+          example: "2026-05-03T09:00:00"
+        status:
+          type: string
+          description: 预警状态
+          enum:
+            - ACTIVE
+            - RESOLVED
+            - IGNORED
+          example: ACTIVE
+
+    # ===== KPI指标 =====
+    KpiPageData:
+      type: object
+      description: KPI分页数据
+      properties:
+        content:
+          type: array
+          description: KPI列表
+          items:
+            $ref: '#/components/schemas/KpiItem'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    KpiItem:
+      type: object
+      description: KPI指标摘要信息
+      properties:
+        id:
+          type: string
+          description: KPI编号
+          example: "KPI001"
+        name:
+          type: string
+          description: KPI名称
+          example: "固投完成额"
+        category:
+          type: string
+          description: KPI类别
+          enum:
+            - FIXED_ASSET
+            - BUDGET
+            - PROCESS
+            - SUPERVISION
+            - DEV_TASK
+            - STAFF
+          example: FIXED_ASSET
+        currentValue:
+          type: number
+          description: 当前值
+          example: 5280.5
+        targetValue:
+          type: number
+          description: 目标值
+          example: 6000
+        unit:
+          type: string
+          description: 单位
+          example: "万元"
+        completionRate:
+          type: number
+          description: 完成率（%）
+          example: 88.01
+        status:
+          type: string
+          description: 状态
+          enum:
+            - NORMAL
+            - WARNING
+            - CRITICAL
+          example: NORMAL
+        trend:
+          type: string
+          description: 趋势方向
+          enum:
+            - UP
+            - DOWN
+            - STABLE
+          example: UP
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+          example: "2026-05-04T10:00:00"
+
+    KpiDetail:
+      type: object
+      description: KPI指标详情
+      allOf:
+        - $ref: '#/components/schemas/KpiItem'
+        - type: object
+          properties:
+            description:
+              type: string
+              description: KPI说明
+              example: "部门固定资产投资项目完成金额统计"
+            monthlyData:
+              type: array
+              description: 月度历史数据
+              items:
+                $ref: '#/components/schemas/KpiMonthlyData'
+            createTime:
+              type: string
+              format: date-time
+              description: 创建时间
+              example: "2026-01-01T00:00:00"
+
+    KpiMonthlyData:
+      type: object
+      description: KPI月度数据点
+      properties:
+        month:
+          type: string
+          description: 月份
+          example: "2026-01"
+        value:
+          type: number
+          description: 当月数值
+          example: 980.0
+
+    # ===== 流程绩效 =====
+    ProcessPerformance:
+      type: object
+      description: 流程绩效统计数据
+      properties:
+        totalProcessCount:
+          type: integer
+          description: 流程总数
+          example: 256
+        completedCount:
+          type: integer
+          description: 已完成数
+          example: 230
+        inProgressCount:
+          type: integer
+          description: 进行中数
+          example: 20
+        overdueCount:
+          type: integer
+          description: 逾期数
+          example: 6
+        avgDuration:
+          type: number
+          description: 平均处理时长（天）
+          example: 3.2
+        onTimeCompletionRate:
+          type: number
+          description: 按时完成率（%）
+          example: 91.4
+        processBreakdown:
+          type: array
+          description: 按流程类型分布
+          items:
+            $ref: '#/components/schemas/ProcessTypeBreakdown'
+        startDate:
+          type: string
+          format: date
+          description: 统计起始日期
+          example: "2026-05-01"
+        endDate:
+          type: string
+          format: date
+          description: 统计截止日期
+          example: "2026-05-31"
+        updateTime:
+          type: string
+          format: date-time
+          description: 数据更新时间
+          example: "2026-05-04T10:30:00"
+
+    ProcessTypeBreakdown:
+      type: object
+      description: 流程类型分布项
+      properties:
+        processType:
+          type: string
+          description: 流程类型编码
+          enum:
+            - PROCUREMENT
+            - APPROVAL
+            - REVIEW
+            - IMPLEMENTATION
+          example: PROCUREMENT
+        processTypeName:
+          type: string
+          description: 流程类型名称
+          example: "采购流程"
+        count:
+          type: integer
+          description: 该类型流程数量
+          example: 80
+        avgDuration:
+          type: number
+          description: 平均处理时长（天）
+          example: 4.5
+        onTimeRate:
+          type: number
+          description: 按时完成率（%）
+          example: 88.7
+
+    ProcessMonthlyTrend:
+      type: object
+      description: 流程绩效月度趋势
+      properties:
+        processType:
+          type: string
+          description: 流程类型（null表示全部类型汇总）
+          nullable: true
+          example: null
+        months:
+          type: array
+          description: 各月趋势数据
+          items:
+            $ref: '#/components/schemas/ProcessMonthlyDataPoint'
+        updateTime:
+          type: string
+          format: date-time
+          description: 数据更新时间
+          example: "2026-05-04T10:30:00"
+
+    ProcessMonthlyDataPoint:
+      type: object
+      description: 月度趋势数据点
+      properties:
+        month:
+          type: string
+          description: 月份
+          example: "2026-05"
+        totalProcessCount:
+          type: integer
+          description: 流程总数
+          example: 256
+        avgDuration:
+          type: number
+          description: 平均处理时长（天）
+          example: 3.2
+        onTimeCompletionRate:
+          type: number
+          description: 按时完成率（%）
+          example: 91.4
+
+    # ===== 督办事项 =====
+    SupervisionPageData:
+      type: object
+      description: 督办事项分页数据
+      properties:
+        content:
+          type: array
+          description: 督办事项列表
+          items:
+            $ref: '#/components/schemas/SupervisionItem'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    SupervisionItem:
+      type: object
+      description: 督办事项信息
+      properties:
+        id:
+          type: string
+          description: 督办编号
+          example: "SUP001"
+        title:
+          type: string
+          description: 督办标题
+          example: "完成信息化项目验收"
+        description:
+          type: string
+          description: 督办描述
+          example: "按照要求完成XX信息化项目的验收工作"
+        status:
+          type: string
+          description: 督办状态
+          enum:
+            - PENDING
+            - IN_PROGRESS
+            - COMPLETED
+            - OVERDUE
+          example: IN_PROGRESS
+        priority:
+          type: string
+          description: 优先级
+          enum:
+            - HIGH
+            - MEDIUM
+            - LOW
+          example: HIGH
+        source:
+          type: string
+          description: 来源编码
+          enum:
+            - SUPERIOR_ASSIGNED
+            - MEETING_RESOLUTION
+            - SELF_INITIATED
+            - AUDIT_FINDING
+          example: SUPERIOR_ASSIGNED
+        sourceName:
+          type: string
+          description: 来源名称
+          example: "上级交办"
+        assignee:
+          type: string
+          description: 负责人
+          example: "张三"
+        deadline:
+          type: string
+          format: date
+          description: 截止日期
+          example: "2026-05-15"
+        progress:
+          type: integer
+          description: 完成进度（0-100）
+          minimum: 0
+          maximum: 100
+          example: 60
+        feedbackCount:
+          type: integer
+          description: 反馈次数
+          example: 2
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+          example: "2026-04-20T09:00:00"
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+          example: "2026-05-03T16:00:00"
+
+    SupervisionFeedbackRequest:
+      type: object
+      description: 督办进度反馈请求
+      required:
+        - progress
+      properties:
+        progress:
+          type: integer
+          description: 当前进度（0-100），进度为100时状态自动变更为已完成
+          minimum: 0
+          maximum: 100
+          example: 80
+        status:
+          type: string
+          description: 督办状态（可选，不传则根据progress自动判断）
+          enum:
+            - IN_PROGRESS
+            - COMPLETED
+          example: IN_PROGRESS
+        remark:
+          type: string
+          description: 反馈备注说明
+          example: "已完成初步验收，等待最终审批"
+
+    # ===== 开发任务 =====
+    DevTaskPageData:
+      type: object
+      description: 开发任务分页数据
+      properties:
+        content:
+          type: array
+          description: 开发任务列表
+          items:
+            $ref: '#/components/schemas/DevTaskItem'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    DevTaskItem:
+      type: object
+      description: 开发任务信息
+      properties:
+        id:
+          type: string
+          description: 任务编号
+          example: "TASK001"
+        title:
+          type: string
+          description: 任务标题
+          example: "看板数据接口开发"
+        description:
+          type: string
+          description: 任务描述
+          example: "完成部门数字看板后端数据接口开发"
+        status:
+          type: string
+          description: 任务状态
+          enum:
+            - TODO
+            - IN_PROGRESS
+            - TESTING
+            - COMPLETED
+            - CANCELLED
+          example: IN_PROGRESS
+        priority:
+          type: string
+          description: 优先级
+          enum:
+            - URGENT
+            - HIGH
+            - MEDIUM
+            - LOW
+          example: HIGH
+        assignee:
+          type: string
+          description: 负责人
+          example: "王五"
+        estimatedHours:
+          type: integer
+          description: 预计工时（小时）
+          example: 80
+        actualHours:
+          type: integer
+          description: 实际工时（小时）
+          example: 52
+        startDate:
+          type: string
+          format: date
+          description: 开始日期
+          example: "2026-04-15"
+        dueDate:
+          type: string
+          format: date
+          description: 截止日期
+          example: "2026-05-20"
+        tags:
+          type: array
+          description: 标签列表
+          items:
+            type: string
+          example:
+            - "后端"
+            - "看板"
+        createTime:
+          type: string
+          format: date-time
+          description: 创建时间
+          example: "2026-04-14T09:00:00"
+        updateTime:
+          type: string
+          format: date-time
+          description: 更新时间
+          example: "2026-05-03T17:00:00"
+
+    CreateDevTaskRequest:
+      type: object
+      description: 新增开发任务请求
+      required:
+        - title
+        - assignee
+        - dueDate
+      properties:
+        title:
+          type: string
+          description: 任务标题
+          maxLength: 200
+          example: "用户权限管理模块开发"
+        description:
+          type: string
+          description: 任务描述
+          example: "实现基于RBAC的用户权限管理模块"
+        priority:
+          type: string
+          description: 优先级，默认MEDIUM
+          enum:
+            - URGENT
+            - HIGH
+            - MEDIUM
+            - LOW
+          default: MEDIUM
+          example: HIGH
+        assignee:
+          type: string
+          description: 负责人姓名
+          example: "王五"
+        estimatedHours:
+          type: integer
+          description: 预计工时（小时）
+          minimum: 0
+          example: 120
+        startDate:
+          type: string
+          format: date
+          description: 计划开始日期
+          example: "2026-05-10"
+        dueDate:
+          type: string
+          format: date
+          description: 截止日期
+          example: "2026-06-30"
+        tags:
+          type: array
+          description: 标签列表
+          items:
+            type: string
+          example:
+            - "后端"
+            - "权限"
+
+    # ===== 待办事项 =====
+    TodoSummary:
+      type: object
+      description: 待办汇总统计
+      properties:
+        totalCount:
+          type: integer
+          description: 待办总数
+          example: 15
+        overdueCount:
+          type: integer
+          description: 已过期数
+          example: 2
+        todayDueCount:
+          type: integer
+          description: 今日到期数
+          example: 3
+        weekDueCount:
+          type: integer
+          description: 本周到期数
+          example: 7
+        categoryBreakdown:
+          type: array
+          description: 按类别分布
+          items:
+            $ref: '#/components/schemas/TodoCategoryBreakdown'
+        updateTime:
+          type: string
+          format: date-time
+          description: 数据更新时间
+          example: "2026-05-04T10:30:00"
+
+    TodoCategoryBreakdown:
+      type: object
+      description: 待办类别分布项
+      properties:
+        category:
+          type: string
+          description: 类别编码
+          enum:
+            - APPROVAL
+            - REVIEW
+            - REPORT
+            - OTHER
+          example: APPROVAL
+        categoryName:
+          type: string
+          description: 类别名称
+          example: "审批"
+        count:
+          type: integer
+          description: 数量
+          example: 5
+
+    TodoItem:
+      type: object
+      description: 待办事项信息
+      properties:
+        id:
+          type: string
+          description: 待办编号
+          example: "TODO001"
+        title:
+          type: string
+          description: 待办标题
+          example: "审批设备采购申请"
+        category:
+          type: string
+          description: 类别
+          enum:
+            - APPROVAL
+            - REVIEW
+            - REPORT
+            - OTHER
+          example: APPROVAL
+        status:
+          type: string
+          description: 状态
+          enum:
+            - PENDING
+            - COMPLETED
+          example: PENDING
+        dashboardVisible:
+          type: boolean
+          description: 是否在看板展示
+          example: true
+        deadline:
+          type: string
+          format: date
+          description: 截止日期
+          example: "2026-05-06"
+        markTime:
+          type: string
+          format: date-time
+          description: 标记时间
+          example: "2026-05-04T11:00:00"
+
+    MarkTodoRequest:
+      type: object
+      description: 标记待办请求
+      required:
+        - dashboardVisible
+      properties:
+        dashboardVisible:
+          type: boolean
+          description: 是否设为看板可见，true为加入看板，false为移出看板
+          example: true
+        remark:
+          type: string
+          description: 标记备注
+          example: "此事项需要团队协同处理，加入看板跟踪"
+
+    # ===== 数据导入 =====
+    ImportFixedAssetRequest:
+      type: object
+      description: 固投项目Excel导入请求
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: |
+            Excel文件（.xlsx或.xls），大小不超过10MB。
+            文件列定义：
+            - 项目名称（必填）
+            - 项目编号（必填）
+            - 投资金额/万元（必填，数字）
+            - 计划完成日期（必填，yyyy-MM-dd）
+            - 实际完成日期（选填，yyyy-MM-dd）
+            - 项目状态（必填：进行中/已完成/已暂停）
+            - 负责人（必填）
+            - 备注（选填）
+        mode:
+          type: string
+          description: 导入模式，默认增量追加
+          enum:
+            - INCREMENTAL
+            - FULL
+          default: INCREMENTAL
+
+    ImportBudgetRequest:
+      type: object
+      description: 预算执行数据Excel导入请求
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: |
+            Excel文件（.xlsx或.xls），大小不超过10MB。
+            文件列定义：
+            - 预算科目（必填）
+            - 科目编码（必填）
+            - 年初预算数/万元（必填，数字）
+            - 调整后预算/万元（必填，数字）
+            - 累计执行数/万元（必填，数字）
+            - 执行率/%（必填，0-100）
+            - 备注（选填）
+        mode:
+          type: string
+          description: 导入模式，默认增量追加
+          enum:
+            - INCREMENTAL
+            - FULL
+          default: INCREMENTAL
+
+    ImportResult:
+      type: object
+      description: 数据导入结果
+      properties:
+        totalRows:
+          type: integer
+          description: 文件总行数（不含表头）
+          example: 50
+        successCount:
+          type: integer
+          description: 成功导入条数
+          example: 47
+        failCount:
+          type: integer
+          description: 导入失败条数
+          example: 3
+        skipCount:
+          type: integer
+          description: 跳过条数（增量模式下已存在的数据）
+          example: 0
+        errors:
+          type: array
+          description: 错误详情列表
+          items:
+            $ref: '#/components/schemas/ImportError'
+
+    ImportError:
+      type: object
+      description: 导入错误详情
+      properties:
+        row:
+          type: integer
+          description: 出错行号
+          example: 12
+        field:
+          type: string
+          description: 出错字段名
+          example: "投资金额"
+        value:
+          type: string
+          description: 字段值
+          example: "abc"
+        message:
+          type: string
+          description: 错误描述
+          example: "金额格式错误，必须为数字"

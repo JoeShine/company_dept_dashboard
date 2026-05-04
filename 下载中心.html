@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>下载部门数字看板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px 30px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            text-align: center;
+        }
+        .icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+        .title {
+            font-size: 26px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        .subtitle {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 10px;
+            line-height: 1.6;
+        }
+        .file-info {
+            background: #f5f7fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+        .file-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .file-size {
+            font-size: 14px;
+            color: #909399;
+        }
+        .download-btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 18px 50px;
+            border-radius: 30px;
+            text-decoration: none;
+            font-size: 20px;
+            font-weight: bold;
+            margin: 20px 0;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        .download-btn:active {
+            transform: scale(0.95);
+        }
+        .qr-section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f5f7fa;
+            border-radius: 12px;
+        }
+        .qr-title {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+        .qr-code {
+            width: 200px;
+            height: 200px;
+            margin: 0 auto;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .qr-code img {
+            width: 100%;
+            height: 100%;
+        }
+        .tips {
+            background: #fff7e6;
+            border-left: 4px solid #e6a23c;
+            padding: 15px;
+            text-align: left;
+            border-radius: 8px;
+            margin-top: 25px;
+        }
+        .tips-title {
+            font-weight: bold;
+            color: #e6a23c;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+        .tips ul {
+            margin-left: 20px;
+            font-size: 14px;
+            color: #666;
+            line-height: 1.8;
+        }
+        .direct-link {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f9ff;
+            border-radius: 8px;
+        }
+        .direct-link-title {
+            font-size: 14px;
+            color: #409eff;
+            margin-bottom: 10px;
+        }
+        .direct-link-url {
+            font-size: 12px;
+            color: #909399;
+            word-break: break-all;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="icon">📊</div>
+        <div class="title">部门数字看板</div>
+        <div class="subtitle">企管部数字化管理工具</div>
+        
+        <div class="file-info">
+            <div class="file-name">📦 部门数字看板_全套交付物.zip</div>
+            <div class="file-size">文件大小: 173 KB | 包含7份完整文档</div>
+        </div>
+        
+        <a href="部门数字看板_全套交付物.zip" download class="download-btn">
+            📥 立即下载全套交付物
+        </a>
+        
+        <div class="qr-section">
+            <div class="qr-title">📱 手机扫描二维码下载</div>
+            <div class="qr-code">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://webview.e2b.bj3.sandbox.cloudstudio.club/?x-cs-sandbox-id=b94f58fe4b29477fbcfca4e69b7fbba5&x-cs-sandbox-port=8002" alt="下载二维码">
+            </div>
+        </div>
+        
+        <div class="tips">
+            <div class="tips-title">💡 使用说明</div>
+            <ul>
+                <li><strong>下载后</strong>：解压ZIP文件，得到HTML文件</li>
+                <li><strong>打开方式</strong>：用浏览器打开HTML文件即可使用</li>
+                <li><strong>网络要求</strong>：首次打开需联网加载图表库</li>
+                <li><strong>功能特性</strong>：含4个页面视图、6个交互图表</li>
+            </ul>
+        </div>
+        
+        <div class="direct-link">
+            <div class="direct-link-title">🔗 直接下载链接</div>
+            <div class="direct-link-url">
+                https://webview.e2b.bj3.sandbox.cloudstudio.club/?x-cs-sandbox-id=b94f58fe4b29477fbcfca4e69b7fbba5&x-cs-sandbox-port=8002
+            </div>
+        </div>
+    </div>
+</body>
+</html>
