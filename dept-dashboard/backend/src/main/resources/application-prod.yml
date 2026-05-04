@@ -1,0 +1,39 @@
+# ============================================================================
+# 生产环境配置 - Oracle 11g / 达梦DM8
+# ============================================================================
+spring:
+  datasource:
+    # Oracle 配置（生产环境二选一）
+    driver-class-name: oracle.jdbc.OracleDriver
+    url: jdbc:oracle:thin:@//${ORACLE_HOST:localhost}:${ORACLE_PORT:1521}/${ORACLE_SERVICE:orcl}
+    username: ${ORACLE_USER:dept_dashboard}
+    password: ${ORACLE_PASSWORD:}
+    # 达梦DM8 配置（生产环境二选一）
+    # driver-class-name: dm.jdbc.driver.DmDriver
+    # url: jdbc:dm://${DM_HOST:localhost}:${DM_PORT:5236}:${DM_SCHEMA:DEPT_DASHBOARD}
+    # username: ${DM_USER:DEPT_DASHBOARD}
+    # password: ${DM_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    database: 0
+    lettuce:
+      pool:
+        max-active: 20
+        max-idle: 10
+        min-idle: 5
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    com.dept.dashboard: INFO
